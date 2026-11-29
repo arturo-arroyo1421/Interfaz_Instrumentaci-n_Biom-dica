@@ -52,7 +52,7 @@ En la terminal, entra a la carpeta `src` y corre el archivo principal:
 
 ### Paso 5: Usar los tres modos dentro de la ventana
 
-![Vista principal de la interfaz](docs/captura_gui.png)
+![Vista principal de la interfaz](docs/Captura_interfaz.png)
 
 La interfaz cuenta con **tres modos de funcionamiento** (Modo A en la parte inferior; Modos B y C en la parte superior):
 

@@ -117,14 +117,37 @@ def leer_archivo_mat(ruta):
 
     # Caso 1: Cada eje está guardado como un vector separado (ax, ay, az, gx, gy, gz)
     if all(eje in claves for eje in ejes_req):
-        datos = {eje: np.asarray(mat[claves[eje]]).ravel() for eje in ejes_req}
+        vectores = {eje: np.asarray(mat[claves[eje]]).ravel() for eje in ejes_req}
+        n = min(len(v) for v in vectores.values())
+        datos = {eje: vectores[eje][:n] for eje in ejes_req}
+
         if 't' in claves:
-            datos['t'] = np.asarray(mat[claves['t']]).ravel()
+            vec_t = np.asarray(mat[claves['t']]).ravel()
+            if len(vec_t) >= n:
+                datos['t'] = vec_t[:n]
+
         for nombre_etiq in ['actividad', 'activity', 'label', 'etiqueta']:
             if nombre_etiq in claves:
-                etiq = np.asarray(mat[claves[nombre_etiq]]).ravel()
-                datos['actividad'] = [str(x).strip() for x in etiq]
+                raw_etiq = mat[claves[nombre_etiq]]
+                if isinstance(raw_etiq, str):
+                    datos['actividad'] = [raw_etiq.strip()] * n
+                else:
+                    arr_e = np.asarray(raw_etiq)
+                    if arr_e.ndim == 0:
+                        datos['actividad'] = [str(arr_e.item()).strip()] * n
+                    elif arr_e.dtype.kind in ('U', 'S') and arr_e.ndim == 2:
+                        filas = [''.join(fila).strip() for fila in arr_e]
+                        datos['actividad'] = (
+                            filas[:n] if len(filas) >= n else [filas[0]] * n
+                        )
+                    else:
+                        etiq = arr_e.ravel()
+                        if len(etiq) == 1:
+                            datos['actividad'] = [str(etiq[0]).strip()] * n
+                        elif len(etiq) >= n:
+                            datos['actividad'] = [str(x).strip() for x in etiq[:n]]
                 break
+
         return pd.DataFrame(datos)
 
     # Caso 2: Los datos están dentro de una matriz Nx6 o Nx7
@@ -185,10 +208,24 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         self.btn_guardar.setEnabled(False)
         self.btn_repetir.setEnabled(False)
 
+        # Configura la tabla en vivo para que ocupe todo el ancho disponible
         self.tabla_vivo.setColumnCount(3)
         self.tabla_vivo.setHorizontalHeaderLabels(
             ['Ventana', 'Actividad Predicha', 'Confianza (%)']
         )
+        self.tabla_vivo.horizontalHeader().setSectionResizeMode(
+            QtWidgets.QHeaderView.Stretch
+        )
+        self.tabla_vivo.verticalHeader().setVisible(False)
+
+        # Configura el ajuste de ancho de las tablas del Modo A
+        self.tabla_resultados.horizontalHeader().setSectionResizeMode(
+            QtWidgets.QHeaderView.Stretch
+        )
+        if hasattr(self, 'tabla_caracteristicas'):
+            self.tabla_caracteristicas.horizontalHeader().setSectionResizeMode(
+                QtWidgets.QHeaderView.ResizeToContents
+            )
 
         # Crea las dos gráficas en tiempo real (Acelerómetro y Giroscopio)
         layout_graf = QtWidgets.QVBoxLayout(self.widget_grafica)
@@ -282,7 +319,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             return
 
         self.llenar_tabla(self.tabla_resultados, df_res)
-        self.tabla_resultados.resizeColumnsToContents()
 
         if hasattr(self, 'tabla_caracteristicas'):
             self.llenar_tabla(self.tabla_caracteristicas, df_carac)

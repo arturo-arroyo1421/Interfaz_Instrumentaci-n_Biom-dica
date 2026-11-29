@@ -1,6 +1,6 @@
 # Interfaz Gráfica para la Clasificación y Adquisición de ADVs con Sensores Inerciales
 
-En este proyecto, el objetivo fue crear una interfaz amigable con el usuario para probar un modelo de inteligencia artificial enfocado en la clasificación de tres Actividades de la Vida Diaria (ADVs) mediante un sensor inercial (IMU WitMotion WT9011DCL):
+En este proyecto, el objetivo fue crear una interfaz amigable con el usuario para probar un modelo de inteligencia artificial enfocado en la clasificación de tres actividades cotidianas (ADVs) mediante un sensor inercial (WT9011DCL):
 
 - **Estar de Pie**
 - **Caminar**
@@ -8,42 +8,65 @@ En este proyecto, el objetivo fue crear una interfaz amigable con el usuario par
 
 ---
 
-## Estructura del Repositorio
+## Guía Paso a Paso para Ejecutar y Usar el Proyecto
 
-En la carpeta de código fuente (`src/`) se encuentran los siguientes archivos:
+### Paso 1: Descargar los archivos del repositorio
+Abre una terminal en tu computadora y clona este proyecto ejecutando:
 
-- **`Interfaz_funciones.py`**: Código principal que abre la ventana, controla los botones, conecta el sensor por Bluetooth y actualiza las gráficas y tablas.
-- **`Procesamiento.py`**: Filtra las señales del sensor, extrae las características y realiza la predicción de la actividad usando el modelo entrenado.
-- **`interfaz_diseño.ui`**: Archivo de diseño visual con la distribución de botones, gráficas y tablas de la ventana.
-- **`Modelo.pkl`**: Archivo que guarda el modelo de inteligencia artificial ya entrenado junto con los parámetros de calibración.
-- **`proyecto_avd.ipynb`**: Notebook con el procedimiento completo donde se procesaron los datos y se entrenó el modelo.
-
-Adicionalmente, la carpeta **`datos_prueba/`** incluye archivos `.csv` de ejemplo (`captura_vivo.csv`) para probar el funcionamiento de la interfaz sin necesidad de tener el sensor conectado.
+    git clone [https://github.com/arturo-arroyo1421/Interfaz_Instrumentaci-n_Biom-dica.git](https://github.com/arturo-arroyo1421/Interfaz_Instrumentaci-n_Biom-dica.git)
+    cd Interfaz_Instrumentaci-n_Biom-dica
 
 ---
 
-## Modos de Operación de la Interfaz
+### Paso 2: Ubicar los archivos descargados
+Una vez descargado el proyecto, verás dos carpetas principales:
 
-La aplicación integra tres modos de trabajo dentro de una misma ventana:
-
-- **Modo A (Clasificación Offline desde Archivo):** Permite cargar grabaciones previas en formato `.csv`, procesarlas por ventanas y mostrar la actividad predicha junto con su porcentaje de confianza.
-- **Modo B (Adquisición y Visualización en Tiempo Real):** Conecta el sensor WT9011DCL por Bluetooth para adquirir, graficar en vivo los 3 ejes ($X, Y, Z$) del acelerómetro ($g$) y giroscopio ($^\circ/\text{s}$), y guardar los datos crudos.
-- **Modo C (Clasificación en Tiempo Real):** Evalúa de forma continua las señales durante la grabación en vivo, mostrando la actividad actual y el historial por ventana con su nivel de confianza.
+1. **Carpeta `src/` (Código fuente y modelo):**
+   - **`Interfaz_funciones.py`**: Código principal que abre la ventana, controla los botones, conecta el sensor por Bluetooth y actualiza las gráficas y tablas.
+   - **`Procesamiento.py`**: Filtra las señales del sensor, extrae las características y realiza la predicción de la actividad usando el modelo entrenado.
+   - **`interfaz_diseño.ui`**: Archivo de diseño visual con la distribución de botones, gráficas y tablas de la ventana.
+   - **`Modelo.pkl`**: Archivo que guarda el modelo de inteligencia artificial ya entrenado junto con los parámetros de calibración.
+   - **`proyecto_avd.ipynb`**: Notebook con el procedimiento completo donde se procesaron los datos y se entrenó el modelo.
+2. **Carpeta `datos_prueba/`:**
 
 ---
 
-## Paqueterías y Dependencias Necesarias
+### Paso 3: Instalar las paqueterías necesarias
+Asegúrate de tener **Python 3.11 o superior** e instala las librerías que necesita el programa (`PyQt5`, `pyqtgraph`, `bleak`, `numpy`, `pandas`, `scipy`, `scikit-learn` y `joblib`) ejecutando en la terminal:
 
-Para ejecutar el proyecto se requiere **Python 3.11 o superior** y las siguientes librerías:
+    pip install -r requirements.txt
 
-- `PyQt5` (interfaz gráfica de usuario)
-- `pyqtgraph` (visualización de señales en tiempo real)
-- `bleak` (comunicación Bluetooth Low Energy con el sensor WT9011DCL)
-- `numpy` y `pandas` (manejo de datos, arreglos y archivos CSV)
-- `scipy` (filtrado digital de señales)
-- `scikit-learn` y `joblib` (clasificación y carga de `Modelo.pkl`)
 
-Puedes instalar todas las dependencias ejecutando:
+---
 
-```bash
-pip install -r requirements.txt
+### Paso 4: Ejecutar la interfaz gráfica
+En la terminal, entra a la carpeta `src` y corre el archivo principal:
+
+    cd src
+    python Interfaz_funciones.py
+
+> **¿Qué hacer si aparece un error al cargar `Modelo.pkl`?**
+> Abre el notebook `proyecto_avd.ipynb`, ejecuta todas sus celdas de principio a fin para que se vuelva a guardar `Modelo.pkl` con tus versiones instaladas y vuelve a correr `python Interfaz_funciones.py`.
+
+---
+
+### Paso 5: Usar los tres modos dentro de la ventana
+
+![Vista principal de la interfaz](docs/captura_gui.png)
+
+La interfaz cuenta con **tres modos de funcionamiento** (Modo A en la parte inferior; Modos B y C en la parte superior):
+
+#### Opción 5.1 — Usar el Modo A (Clasificar un archivo `.csv` ya grabado)
+1. Ve a la parte inferior izquierda de la ventana y haz clic en **"Cargar Archivo (.csv)"**.
+2. Selecciona un archivo de datos (por ejemplo, `datos_prueba/captura_vivo.csv`).
+3. En las dos tablas inferiores aparecerán las características extraídas y la actividad predicha con su porcentaje de confianza para cada ventana.
+
+#### Opción 5.2 — Usar los Modos B y C (Grabar y clasificar en tiempo real con el sensor)
+1. **Colocar el sensor:** Enciende el sensor WT9011DCL y colócalo en la **pierna derecha** (a la altura del bolsillo) con la **conexión de carga apuntando hacia el techo**.
+2. **Conectar:** Presiona el botón **"Conectar"** en la esquina superior izquierda. La etiqueta contigua te indicará si la conexión Bluetooth fue exitosa o si hubo algún error.
+3. **Grabar y ver resultados en vivo:**
+   - Presiona **"Grabar"** para iniciar. Se mostrarán dos gráficas en tiempo real (**Acelerómetro** y **Giroscopio**) con sus tres ejes (`Eje X` rojo, `Eje Y` verde, `Eje Z` azul).
+   - Al mismo tiempo, en la tabla de la derecha aparecerán la predicción en tiempo real con su nivel de confianza y la actividad actual.
+4. **Detener, repetir o guardar:**
+   - Usa **"Detener"** para finalizar la grabación o **"Repetir"** para volver a capturar desde cero.
+   - Usa **"Guardar"** para exportar la última grabación como archivo `.csv` en la carpeta que desees y analizarla después con el **Modo A**.

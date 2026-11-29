@@ -12,6 +12,7 @@ import pyqtgraph as pg
 from Procesamiento import clasificar_ventana_vivo, procesar_dataframe
 
 
+# Hilo en segundo plano para conectar y leer el sensor Bluetooth sin trabar la ventana
 class HiloSensorBLE(QThread):
     estado_conexion = pyqtSignal(bool, str)
     nuevo_dato = pyqtSignal(list)
@@ -33,6 +34,7 @@ class HiloSensorBLE(QThread):
         UUID_DATOS = '0000ffe4-0000-1000-8000-00805f9a34fb'
         UUID_CMD = '0000ffe9-0000-1000-8000-00805f9a34fb'
 
+        # Traduce los paquetes crudos del sensor a valores de aceleración y giroscopio
         def callback_paquetes(_, data):
             self.buffer.extend(data)
             while len(self.buffer) >= 20:
@@ -51,6 +53,7 @@ class HiloSensorBLE(QThread):
                     del self.buffer[0]
 
         try:
+            # Busca el sensor por dirección MAC o por nombre
             dispositivo = await BleakScanner.find_device_by_address(
                 self.mac, timeout=6.0
             )
@@ -68,7 +71,7 @@ class HiloSensorBLE(QThread):
                 return
 
             async with BleakClient(dispositivo, timeout=10.0) as client:
-                # Configurar frecuencia de muestreo a 50 Hz
+                # Configura el sensor a 50 datos por segundo (50 Hz)
                 await client.write_gatt_char(
                     UUID_CMD,
                     bytearray([0xFF, 0xAA, 0x69, 0x88, 0xB5]),
@@ -105,16 +108,17 @@ class HiloSensorBLE(QThread):
             )
 
 
+# Ventana principal de la aplicación
 class VentanaPrincipal(QtWidgets.QMainWindow):
 
     def __init__(self):
         super().__init__()
+        # Carga el diseño visual creado en Qt Designer
         ruta_ui = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 'interfaz_diseño.ui'
         )
         uic.loadUi(ruta_ui, self)
 
-        # Respaldos por si alguna etiqueta opcional no está en interfaz.ui
         if not hasattr(self, 'lbl_estado_ble'):
             self.lbl_estado_ble = QtWidgets.QLabel(self)
             self.lbl_estado_ble.hide()
@@ -125,10 +129,9 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             self.lbl_exactitud = QtWidgets.QLabel(self)
             self.lbl_exactitud.hide()
 
-        # --- CONEXIONES MODO ARCHIVO CSV ---
+        # Conecta cada botón con su función correspondiente
         self.btn_cargar_csv.clicked.connect(self.cargar_csv)
 
-        # --- CONEXIONES MODO SENSOR EN VIVO ---
         self.hilo_ble = None
         self.sensor_conectado = False
         self.ultimo_df_vivo = None
@@ -146,13 +149,12 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         self.btn_guardar.setEnabled(False)
         self.btn_repetir.setEnabled(False)
 
-        # Encabezados de tabla en vivo (con nivel de confianza)
         self.tabla_vivo.setColumnCount(3)
         self.tabla_vivo.setHorizontalHeaderLabels(
             ['Ventana', 'Actividad Predicha', 'Confianza (%)']
         )
 
-        # --- DOBLE GRÁFICA EN TIEMPO REAL CON BARRA DE LEYENDA ---
+        # Crea las dos gráficas en tiempo real (Acelerómetro y Giroscopio)
         layout_graf = QtWidgets.QVBoxLayout(self.widget_grafica)
         layout_graf.setContentsMargins(0, 0, 0, 0)
         layout_graf.setSpacing(4)
@@ -182,7 +184,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         pen_y = pg.mkPen('#44FF44', width=1.8)
         pen_z = pg.mkPen('#4488FF', width=1.8)
 
-        # Panel superior: Acelerómetro (ax, ay, az)
         self.plot_acc = self.graphics_widget.addPlot(
             row=0, col=0, title='Acelerómetro (g)'
         )
@@ -191,7 +192,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         self.curva_ay = self.plot_acc.plot(pen=pen_y)
         self.curva_az = self.plot_acc.plot(pen=pen_z)
 
-        # Panel inferior: Giroscopio (gx, gy, gz)
         self.plot_giro = self.graphics_widget.addPlot(
             row=1, col=0, title='Giroscopio (°/s)'
         )
@@ -203,7 +203,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
 
         self.buffers_grafica = [[] for _ in range(6)]
 
-    # ================== ANÁLISIS DE ARCHIVO CSV ==================
+    # Modo A: Carga un archivo CSV y muestra sus predicciones y características
     def cargar_csv(self):
         ruta, _ = QtWidgets.QFileDialog.getOpenFileName(
             self, 'Seleccionar CSV', '', 'CSV (*.csv)'
@@ -220,17 +220,14 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             )
             return
 
-        # Reinicia estado de grabación previa en vivo para evitar confusiones
         self.ultimo_df_vivo = None
         self.btn_guardar.setEnabled(False)
 
         df_res, df_carac, exactitud = procesar_dataframe(df)
 
-        # Tabla 1: Ventana, Actividad Predicha y Confianza (%)
         self.llenar_tabla(self.tabla_resultados, df_res)
         self.tabla_resultados.resizeColumnsToContents()
 
-        # Tabla 2: Valor de las 10 características seleccionadas
         if hasattr(self, 'tabla_caracteristicas'):
             self.llenar_tabla(self.tabla_caracteristicas, df_carac)
             self.tabla_caracteristicas.resizeColumnsToContents()
@@ -240,7 +237,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         else:
             self.lbl_exactitud.setText('Exactitud: N/A (sin etiquetas reales)')
 
-    # ================== ADQUISICIÓN Y CLASIFICACIÓN EN VIVO ==================
     def limpiar_buffers_grafica(self):
         self.buffers_grafica = [[] for _ in range(6)]
         for curva in [
@@ -253,6 +249,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         ]:
             curva.setData([])
 
+    # Conecta o desconecta el sensor Bluetooth
     def alternar_conexion(self):
         if not self.sensor_conectado:
             self.btn_conectar.setEnabled(False)
@@ -297,6 +294,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             self.btn_detener.setEnabled(False)
             QtWidgets.QMessageBox.warning(self, 'Fallo de Conexión', mensaje)
 
+    # Inicia una grabación limpia en tiempo real
     def iniciar_grabacion(self):
         if self.hilo_ble is not None and self.sensor_conectado:
             self.ultimo_df_vivo = None
@@ -321,8 +319,8 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             self.btn_guardar.setEnabled(False)
             self.btn_repetir.setEnabled(False)
 
+    # Modos B y C: Dibuja cada muestra en vivo y clasifica cada ventana de 2.5 s
     def procesar_muestra_vivo(self, muestra):
-        # 1. Actualizar gráficas de acelerómetro y giroscopio en tiempo real
         if self.hilo_ble is not None and (
             self.hilo_ble.grabando or self.ultimo_df_vivo is None
         ):
@@ -338,7 +336,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             self.curva_gy.setData(self.buffers_grafica[4])
             self.curva_gz.setData(self.buffers_grafica[5])
 
-        # 2. Clasificación en tiempo real por ventanas de 125 muestras (paso 62)
         if self.hilo_ble is not None and self.hilo_ble.grabando:
             total = len(self.hilo_ble.datos_grabados)
             if total >= self.proximo_inicio_ventana + 125:
@@ -366,6 +363,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
                 )
                 self.tabla_vivo.scrollToBottom()
 
+    # Detiene la captura y arma la tabla lista para guardarse
     def detener_grabacion(self):
         if self.hilo_ble is not None:
             self.hilo_ble.grabando = False
@@ -394,12 +392,12 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             )
             self.btn_guardar.setEnabled(True)
 
-            # También actualiza la tabla de 10 características con la captura grabada
             if len(datos) >= 125 and hasattr(self, 'tabla_caracteristicas'):
                 _, df_carac_vivo, _ = procesar_dataframe(self.ultimo_df_vivo)
                 self.llenar_tabla(self.tabla_caracteristicas, df_carac_vivo)
                 self.tabla_caracteristicas.resizeColumnsToContents()
 
+    # Guarda los datos capturados en un archivo CSV
     def guardar_grabacion(self):
         if self.ultimo_df_vivo is None:
             return
@@ -440,6 +438,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
                     i, j, QtWidgets.QTableWidgetItem(str(df.iat[i, j]))
                 )
 
+    # Desconecta el sensor automáticamente al cerrar la ventana
     def closeEvent(self, event):
         if self.hilo_ble is not None and self.sensor_conectado:
             self.hilo_ble.grabando = False
@@ -448,6 +447,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         event.accept()
 
 
+# Punto de inicio que abre la aplicación
 if __name__ == '__main__':
     app = QtWidgets.QApplication(sys.argv)
     ventana = VentanaPrincipal()

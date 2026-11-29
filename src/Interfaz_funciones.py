@@ -8,6 +8,7 @@ import pandas as pd
 from PyQt5 import QtWidgets, uic
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
 import pyqtgraph as pg
+from scipy.io import loadmat
 
 from Procesamiento import clasificar_ventana_vivo, procesar_dataframe
 
@@ -108,6 +109,41 @@ class HiloSensorBLE(QThread):
             )
 
 
+# Convierte un archivo .mat de MATLAB en un DataFrame estándar con ax, ay, az, gx, gy, gz
+def leer_archivo_mat(ruta):
+    mat = loadmat(ruta, squeeze_me=True)
+    claves = {k.lower(): k for k in mat.keys() if not k.startswith('__')}
+    ejes_req = ['ax', 'ay', 'az', 'gx', 'gy', 'gz']
+
+    # Caso 1: Cada eje está guardado como un vector separado (ax, ay, az, gx, gy, gz)
+    if all(eje in claves for eje in ejes_req):
+        datos = {eje: np.asarray(mat[claves[eje]]).ravel() for eje in ejes_req}
+        if 't' in claves:
+            datos['t'] = np.asarray(mat[claves['t']]).ravel()
+        for nombre_etiq in ['actividad', 'activity', 'label', 'etiqueta']:
+            if nombre_etiq in claves:
+                etiq = np.asarray(mat[claves[nombre_etiq]]).ravel()
+                datos['actividad'] = [str(x).strip() for x in etiq]
+                break
+        return pd.DataFrame(datos)
+
+    # Caso 2: Los datos están dentro de una matriz Nx6 o Nx7
+    for k_orig in claves.values():
+        arr = np.asarray(mat[k_orig])
+        if arr.ndim == 2 and np.issubdtype(arr.dtype, np.number):
+            if arr.shape[1] in (6, 7):
+                cols = ejes_req if arr.shape[1] == 6 else ['t'] + ejes_req
+                return pd.DataFrame(arr, columns=cols)
+            if arr.shape[0] in (6, 7) and arr.shape[1] > 7:
+                arr = arr.T
+                cols = ejes_req if arr.shape[1] == 6 else ['t'] + ejes_req
+                return pd.DataFrame(arr, columns=cols)
+
+    raise ValueError(
+        'El archivo .mat debe contener los vectores ax, ay, az, gx, gy, gz o una matriz de 6/7 columnas.'
+    )
+
+
 # Ventana principal de la aplicación
 class VentanaPrincipal(QtWidgets.QMainWindow):
 
@@ -203,14 +239,29 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
 
         self.buffers_grafica = [[] for _ in range(6)]
 
-    # Modo A: Carga un archivo CSV y muestra sus predicciones y características
+    # Modo A: Exclusivo al seleccionar un archivo .csv o .mat
     def cargar_csv(self):
         ruta, _ = QtWidgets.QFileDialog.getOpenFileName(
-            self, 'Seleccionar CSV', '', 'CSV (*.csv)'
+            self,
+            'Seleccionar archivo de datos',
+            '',
+            'Archivos de datos (*.csv *.mat);;CSV (*.csv);;MATLAB (*.mat)',
         )
         if not ruta:
             return
-        df = pd.read_csv(ruta)
+
+        try:
+            if ruta.lower().endswith('.mat'):
+                df = leer_archivo_mat(ruta)
+            else:
+                df = pd.read_csv(ruta)
+        except Exception as e:
+            QtWidgets.QMessageBox.critical(
+                self,
+                'Error al leer archivo',
+                f'No se pudo cargar el archivo seleccionado:\n{str(e)}',
+            )
+            return
 
         if len(df) < 125:
             QtWidgets.QMessageBox.warning(
@@ -220,10 +271,15 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             )
             return
 
-        self.ultimo_df_vivo = None
-        self.btn_guardar.setEnabled(False)
-
-        df_res, df_carac, exactitud = procesar_dataframe(df)
+        try:
+            df_res, df_carac, exactitud = procesar_dataframe(df)
+        except Exception as e:
+            QtWidgets.QMessageBox.critical(
+                self,
+                'Error de procesamiento',
+                f'Ocurrió un problema al procesar las señales:\n{str(e)}',
+            )
+            return
 
         self.llenar_tabla(self.tabla_resultados, df_res)
         self.tabla_resultados.resizeColumnsToContents()
@@ -294,7 +350,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             self.btn_detener.setEnabled(False)
             QtWidgets.QMessageBox.warning(self, 'Fallo de Conexión', mensaje)
 
-    # Inicia una grabación limpia en tiempo real
+    # Inicia una grabación limpia en tiempo real (Modos B y C)
     def iniciar_grabacion(self):
         if self.hilo_ble is not None and self.sensor_conectado:
             self.ultimo_df_vivo = None
@@ -302,7 +358,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             self.contador_ventanas = 0
             self.tabla_vivo.setRowCount(0)
             self.limpiar_buffers_grafica()
-            self.lbl_exactitud.setText('Exactitud: N/A (modo en vivo)')
 
             self.hilo_ble.datos_grabados = []
             self.hilo_ble.grabando = True
@@ -363,7 +418,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
                 )
                 self.tabla_vivo.scrollToBottom()
 
-    # Detiene la captura y arma la tabla lista para guardarse
+    # Detiene la captura en vivo sin modificar las tablas del Modo A
     def detener_grabacion(self):
         if self.hilo_ble is not None:
             self.hilo_ble.grabando = False
@@ -392,11 +447,6 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
             )
             self.btn_guardar.setEnabled(True)
 
-            if len(datos) >= 125 and hasattr(self, 'tabla_caracteristicas'):
-                _, df_carac_vivo, _ = procesar_dataframe(self.ultimo_df_vivo)
-                self.llenar_tabla(self.tabla_caracteristicas, df_carac_vivo)
-                self.tabla_caracteristicas.resizeColumnsToContents()
-
     # Guarda los datos capturados en un archivo CSV
     def guardar_grabacion(self):
         if self.ultimo_df_vivo is None:
@@ -417,11 +467,10 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
                 f'Grabación guardada en:\n{ruta_guardar}',
             )
 
+    # Reinicia únicamente el Modo B/C sin tocar el Modo A
     def repetir_grabacion(self):
         self.ultimo_df_vivo = None
         self.tabla_vivo.setRowCount(0)
-        if hasattr(self, 'tabla_caracteristicas'):
-            self.tabla_caracteristicas.setRowCount(0)
         if self.hilo_ble is not None and self.sensor_conectado:
             self.iniciar_grabacion()
         else:

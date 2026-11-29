@@ -6,8 +6,8 @@
    <rect>
     <x>0</x>
     <y>0</y>
-    <width>935</width>
-    <height>752</height>
+    <width>973</width>
+    <height>771</height>
    </rect>
   </property>
   <property name="windowTitle">
@@ -19,8 +19,8 @@
      <rect>
       <x>-10</x>
       <y>-20</y>
-      <width>941</width>
-      <height>891</height>
+      <width>991</width>
+      <height>751</height>
      </rect>
     </property>
     <property name="currentIndex">
@@ -52,7 +52,7 @@
        <rect>
         <x>30</x>
         <y>160</y>
-        <width>481</width>
+        <width>451</width>
         <height>231</height>
        </rect>
       </property>
@@ -60,9 +60,9 @@
      <widget class="QTableWidget" name="tabla_vivo">
       <property name="geometry">
        <rect>
-        <x>540</x>
+        <x>500</x>
         <y>150</y>
-        <width>351</width>
+        <width>461</width>
         <height>241</height>
        </rect>
       </property>
@@ -183,7 +183,7 @@
        <rect>
         <x>460</x>
         <y>510</y>
-        <width>431</width>
+        <width>501</width>
         <height>141</height>
        </rect>
       </property>
@@ -232,7 +232,7 @@
        <rect>
         <x>10</x>
         <y>-10</y>
-        <width>931</width>
+        <width>971</width>
         <height>61</height>
        </rect>
       </property>
@@ -307,7 +307,7 @@
       <property name="geometry">
        <rect>
         <x>740</x>
-        <y>681</y>
+        <y>690</y>
         <width>171</width>
         <height>20</height>
        </rect>
@@ -326,7 +326,7 @@
       <property name="geometry">
        <rect>
         <x>30</x>
-        <y>680</y>
+        <y>690</y>
         <width>221</width>
         <height>16</height>
        </rect>
@@ -349,7 +349,7 @@
     <rect>
      <x>0</x>
      <y>0</y>
-     <width>935</width>
+     <width>973</width>
      <height>21</height>
     </rect>
    </property>

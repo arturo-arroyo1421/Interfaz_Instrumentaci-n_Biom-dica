@@ -178,7 +178,26 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         )
         RUTA_ACTUAL = os.path.dirname(os.path.abspath(__file__))
         uic.loadUi(os.path.join(RUTA_ACTUAL, 'interfaz_diseño.ui'), self)
+        from PyQt5.QtGui import QIcon, QPixmap
 
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        dir_recursos = os.path.join(base_dir, 'recursos')
+
+        # Asignar banners / logos (QLabel)
+        self.label_3.setPixmap(QPixmap(os.path.join(dir_recursos, 'fondo_barra.png')))
+        self.label_4.setPixmap(QPixmap(os.path.join(dir_recursos, 'Logo_FC_Blanco_sin_fondo.png')))
+        self.label_5.setPixmap(QPixmap(os.path.join(dir_recursos, 'Titulo_blanco_sin_fondo.png')))
+        self.label_6.setPixmap(QPixmap(os.path.join(dir_recursos, 'fondo_barra.png')))
+        self.label_7.setPixmap(QPixmap(os.path.join(dir_recursos, 'Arturo_Arroyo_Nunez_blanco_sin_fondo.png')))
+        self.label_8.setPixmap(QPixmap(os.path.join(dir_recursos, 'Instrumentacion_Biomedica_blanco_sin_fondo.png')))
+
+        # Asignar íconos de botones (QPushButton)
+        self.btn_conectar.setIcon(QIcon(os.path.join(dir_recursos, 'conectar.png')))
+        self.btn_grabar.setIcon(QIcon(os.path.join(dir_recursos, 'grabar.png')))
+        self.btn_detener.setIcon(QIcon(os.path.join(dir_recursos, 'detener.png')))
+        self.btn_guardar.setIcon(QIcon(os.path.join(dir_recursos, 'guardar.png')))
+        self.btn_repetir.setIcon(QIcon(os.path.join(dir_recursos, 'repetir.png')))
+        self.btn_cargar_csv.setIcon(QIcon(os.path.join(dir_recursos, 'cargar_archivo.png')))
         if not hasattr(self, 'lbl_estado_ble'):
             self.lbl_estado_ble = QtWidgets.QLabel(self)
             self.lbl_estado_ble.hide()

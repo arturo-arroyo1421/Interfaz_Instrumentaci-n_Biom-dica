@@ -7,6 +7,8 @@ import numpy as np
 import pandas as pd
 from PyQt5 import QtWidgets, uic
 from PyQt5.QtCore import Qt, QThread, pyqtSignal
+from PyQt5.QtGui import QIcon, QPixmap
+from PyQt5.QtWidgets import QLineEdit, QMenu
 import pyqtgraph as pg
 from scipy.io import loadmat
 
@@ -54,11 +56,12 @@ class HiloSensorBLE(QThread):
                     del self.buffer[0]
 
         try:
-            # Busca el sensor por dirección MAC o por nombre
+            # Busca primero por dirección MAC exacta
             dispositivo = await BleakScanner.find_device_by_address(
                 self.mac, timeout=6.0
             )
-            if dispositivo is None:
+            # Solo busca por nombre si sigue siendo el sensor por defecto
+            if dispositivo is None and self.mac == 'DD:70:A7:9C:C7:0F':
                 dispositivo = await BleakScanner.find_device_by_name(
                     self.nombre, timeout=6.0
                 )
@@ -67,7 +70,7 @@ class HiloSensorBLE(QThread):
                 self.conectado = False
                 self.estado_conexion.emit(
                     False,
-                    f'No se encontró el sensor ({self.nombre} / {self.mac}). Verifica que esté encendido.',
+                    f'No se encontró el sensor ({self.mac}). Verifica que esté encendido.',
                 )
                 return
 
@@ -92,8 +95,9 @@ class HiloSensorBLE(QThread):
                 )
 
                 await client.start_notify(UUID_DATOS, callback_paquetes)
+                nombre_mostrado = dispositivo.name or self.mac
                 self.estado_conexion.emit(
-                    True, f'Conectado correctamente a {self.nombre} (50 Hz).'
+                    True, f'Conectado correctamente a {nombre_mostrado} [{self.mac}] (50 Hz).'
                 )
 
                 while self.conectado and client.is_connected:
@@ -172,15 +176,9 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
 
     def __init__(self):
         super().__init__()
-        # Carga el diseño visual creado en Qt Designer
-        ruta_ui = os.path.join(
-            os.path.dirname(os.path.abspath(__file__)), 'interfaz_diseño.ui'
-        )
-        RUTA_ACTUAL = os.path.dirname(os.path.abspath(__file__))
-        uic.loadUi(os.path.join(RUTA_ACTUAL, 'interfaz_diseño.ui'), self)
-        from PyQt5.QtGui import QIcon, QPixmap
-
         base_dir = os.path.dirname(os.path.abspath(__file__))
+        uic.loadUi(os.path.join(base_dir, 'interfaz_diseño.ui'), self)
+
         dir_recursos = os.path.join(base_dir, 'recursos')
 
         # Asignar banners / logos (QLabel)
@@ -198,6 +196,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         self.btn_guardar.setIcon(QIcon(os.path.join(dir_recursos, 'guardar.png')))
         self.btn_repetir.setIcon(QIcon(os.path.join(dir_recursos, 'repetir.png')))
         self.btn_cargar_csv.setIcon(QIcon(os.path.join(dir_recursos, 'cargar_archivo.png')))
+
         if not hasattr(self, 'lbl_estado_ble'):
             self.lbl_estado_ble = QtWidgets.QLabel(self)
             self.lbl_estado_ble.hide()
@@ -207,6 +206,26 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         if not hasattr(self, 'lbl_exactitud'):
             self.lbl_exactitud = QtWidgets.QLabel(self)
             self.lbl_exactitud.hide()
+
+        # Dirección MAC activa por defecto
+        self.mac_sensor = 'DD:70:A7:9C:C7:0F'
+
+        # Cuadro de texto integrado sobre la interfaz para cambiar la dirección MAC
+        self.input_mac = QLineEdit(self)
+        self.input_mac.setPlaceholderText('Ej. AA:BB:CC:11:22:33 (Enter para conectar)')
+        self.input_mac.setStyleSheet("""
+            QLineEdit {
+                background-color: #ffffff;
+                color: #1e293b;
+                border: 2px solid #0284c7;
+                border-radius: 6px;
+                padding: 4px 8px;
+                font-size: 12px;
+                font-weight: bold;
+            }
+        """)
+        self.input_mac.hide()
+        self.input_mac.returnPressed.connect(self.confirmar_nueva_mac)
 
         # Conecta cada botón con su función correspondiente
         self.btn_cargar_csv.clicked.connect(self.cargar_csv)
@@ -361,17 +380,38 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         ]:
             curva.setData([])
 
-    # Conecta o desconecta el sensor Bluetooth
+    # Muestra menú para conectar al sensor actual o escribir uno nuevo en la interfaz
     def alternar_conexion(self):
         if not self.sensor_conectado:
-            self.btn_conectar.setEnabled(False)
-            self.lbl_estado_ble.setText('Estado: Conectando...')
-            self.limpiar_buffers_grafica()
+            if self.input_mac.isVisible():
+                self.input_mac.hide()
+                return
 
-            self.hilo_ble = HiloSensorBLE()
-            self.hilo_ble.estado_conexion.connect(self.al_cambiar_estado_ble)
-            self.hilo_ble.nuevo_dato.connect(self.procesar_muestra_vivo)
-            self.hilo_ble.start()
+            menu = QMenu(self)
+            accion_actual = menu.addAction(
+                f'Conectar a sensor actual ({self.mac_sensor})'
+            )
+            accion_nuevo = menu.addAction(
+                f'Elegir otro sensor -- ({self.mac_sensor})'
+            )
+
+            pos_menu = self.btn_conectar.mapToGlobal(
+                self.btn_conectar.rect().bottomLeft()
+            )
+            seleccion = menu.exec_(pos_menu)
+
+            if seleccion == accion_actual:
+                self.iniciar_conexion_ble(self.mac_sensor)
+            elif seleccion == accion_nuevo:
+                pos_btn = self.btn_conectar.mapTo(
+                    self, self.btn_conectar.rect().bottomLeft()
+                )
+                self.input_mac.setGeometry(pos_btn.x(), pos_btn.y() + 4, 240, 30)
+                self.input_mac.setText(self.mac_sensor)
+                self.input_mac.selectAll()
+                self.input_mac.raise_()
+                self.input_mac.show()
+                self.input_mac.setFocus()
         else:
             if self.hilo_ble is not None:
                 self.hilo_ble.grabando = False
@@ -387,6 +427,28 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
                 self, 'Bluetooth', 'Sensor desconectado.'
             )
 
+    def confirmar_nueva_mac(self):
+        nueva_mac = self.input_mac.text().strip().upper()
+        if nueva_mac:
+            self.mac_sensor = nueva_mac
+            self.input_mac.hide()
+            self.iniciar_conexion_ble(self.mac_sensor)
+
+    def iniciar_conexion_ble(self, direccion_mac):
+        self.btn_conectar.setEnabled(False)
+        self.lbl_estado_ble.setText(f'Estado: Conectando...')
+        self.limpiar_buffers_grafica()
+
+        self.hilo_ble = HiloSensorBLE(mac=direccion_mac)
+        self.hilo_ble.estado_conexion.connect(self.al_cambiar_estado_ble)
+        self.hilo_ble.nuevo_dato.connect(self.procesar_muestra_vivo)
+        self.hilo_ble.start()
+
+    def keyPressEvent(self, event):
+        if event.key() == Qt.Key_Escape and self.input_mac.isVisible():
+            self.input_mac.hide()
+        super().keyPressEvent(event)
+
     def al_cambiar_estado_ble(self, exito, mensaje):
         self.btn_conectar.setEnabled(True)
         if exito:
@@ -401,7 +463,7 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         else:
             self.sensor_conectado = False
             self.btn_conectar.setText('Conectar')
-            self.lbl_estado_ble.setText('Estado: Error / Desconectado')
+            self.lbl_estado_ble.setText('Estado:Error/Desconectado')
             self.btn_grabar.setEnabled(False)
             self.btn_detener.setEnabled(False)
             QtWidgets.QMessageBox.warning(self, 'Fallo de Conexión', mensaje)

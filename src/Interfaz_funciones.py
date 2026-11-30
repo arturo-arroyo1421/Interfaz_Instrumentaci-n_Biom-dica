@@ -176,7 +176,8 @@ class VentanaPrincipal(QtWidgets.QMainWindow):
         ruta_ui = os.path.join(
             os.path.dirname(os.path.abspath(__file__)), 'interfaz_diseño.ui'
         )
-        uic.loadUi(ruta_ui, self)
+        RUTA_ACTUAL = os.path.dirname(os.path.abspath(__file__))
+        uic.loadUi(os.path.join(RUTA_ACTUAL, 'interfaz_diseño.ui'), self)
 
         if not hasattr(self, 'lbl_estado_ble'):
             self.lbl_estado_ble = QtWidgets.QLabel(self)

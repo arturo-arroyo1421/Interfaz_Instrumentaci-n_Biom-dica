@@ -3,7 +3,9 @@ import numpy as np
 import pandas as pd
 from scipy.signal import butter, filtfilt
 
-PAQUETE = joblib.load('Modelo.pkl')
+import os
+RUTA_ACTUAL = os.path.dirname(os.path.abspath(__file__))
+PAQUETE = joblib.load(os.path.join(RUTA_ACTUAL, 'Modelo.pkl'))
 
 
 def extraer_caracteristicas_ventanas(datos_filt, tam_v=125, paso=62):

@@ -38,6 +38,14 @@ Asegúrate de tener **Python 3.11 o superior** e instala las librerías que nece
 
 
 ---
+## Consideración importante y recordatorio
+1. Crear e iniciar un entorno virtual (Python 3.11 recomendado):
+   `python -m venv .venv`
+   `.\.venv\Scripts\activate`
+2. Instalar dependencias:
+   `pip install -r requirements.txt`
+3. Ejecutar la interfaz:
+   `python src/Interfaz_funciones.py`
 
 ### Paso 4: Ejecutar la interfaz gráfica
 En la terminal, entra a la carpeta `src` y corre el archivo principal:
